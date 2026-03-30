@@ -1,1 +1,246 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Ping Pong Game</title>
 
+<style>
+body {
+    margin: 0;
+    height: 100vh;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    background: linear-gradient(135deg, #1a1a1a, #000);
+    font-family: Arial, sans-serif;
+    color: white;
+}
+
+#menu {
+    text-align: center;
+    padding: 40px 50px;
+    border-radius: 12px;
+
+    background: rgba(255, 255, 255, 0.08);
+    backdrop-filter: blur(15px);
+    -webkit-backdrop-filter: blur(15px);
+
+    border: 1px solid rgba(255, 255, 255, 0.2);
+
+    box-shadow:
+        0 8px 32px rgba(0, 0, 0, 0.5),
+        inset 0 1px 1px rgba(255, 255, 255, 0.2);
+}
+
+button {
+    padding: 10px 22px;
+    margin: 8px;
+    font-size: 15px;
+    cursor: pointer;
+
+    border-radius: 6px;
+    border: 1px solid rgba(255,255,255,0.3);
+
+    background: linear-gradient(to bottom, rgba(255,255,255,0.25), rgba(255,255,255,0.05));
+    color: white;
+
+    transition: all 0.2s ease;
+}
+
+button:hover {
+    box-shadow: 0 0 10px rgba(255,255,255,0.2);
+}
+
+#gameContainer {
+    display: none;
+    position: relative;
+}
+
+canvas {
+    background: black;
+    display: block;
+    border: 2px solid white;
+}
+
+#score {
+    position: absolute;
+    top: 10px;
+    width: 100%;
+    text-align: center;
+    font-size: 24px;
+}
+</style>
+</head>
+
+<body>
+
+<div id="menu">
+    <h1>Ping Pong</h1>
+    <p>Select Difficulty</p>
+    <button onclick="startGame('easy')">Easy</button>
+    <button onclick="startGame('normal')">Normal</button>
+    <button onclick="startGame('hard')">Hard</button>
+    <button onclick="startGame('impossible')">Impossible</button>
+</div>
+
+<div id="gameContainer">
+    <div id="score">0 : 0</div>
+    <canvas id="game" width="800" height="500"></canvas>
+</div>
+
+<script>
+const canvas = document.getElementById("game");
+const ctx = canvas.getContext("2d");
+
+let playerY = 200;
+let aiY = 200;
+let ballX = 400;
+let ballY = 250;
+
+let ballSpeedX = 12;
+let ballSpeedY = 8;
+
+let playerScore = 0;
+let aiScore = 0;
+
+let difficulty = "normal";
+let aiSpeed = 4;
+let keys = {};
+
+function startGame(level) {
+    difficulty = level;
+
+    if (level === "easy") aiSpeed = 2;
+    if (level === "normal") aiSpeed = 4;
+    if (level === "hard") aiSpeed = 6;
+
+    if (level === "impossible") {
+        aiSpeed = 999;
+        ballSpeedX = 40;
+        ballSpeedY = 25;
+    }
+
+    document.getElementById("menu").style.display = "none";
+    document.getElementById("gameContainer").style.display = "block";
+
+    requestAnimationFrame(gameLoop);
+}
+
+document.addEventListener("keydown", (e) => {
+    keys[e.key] = true;
+});
+
+document.addEventListener("keyup", (e) => {
+    keys[e.key] = false;
+});
+
+function handlePlayerMovement() {
+    if (keys["ArrowUp"]) playerY -= 7;
+    if (keys["ArrowDown"]) playerY += 7;
+
+    if (playerY < 0) playerY = 0;
+    if (playerY > canvas.height - 100) playerY = canvas.height - 100;
+}
+
+function resetBall() {
+    ballX = canvas.width / 2;
+    ballY = canvas.height / 2;
+
+    let speedX = difficulty === "impossible" ? 40 : 12;
+    let speedY = difficulty === "impossible" ? 25 : 8;
+
+    ballSpeedX = (Math.random() > 0.5 ? 1 : -1) * speedX;
+    ballSpeedY = (Math.random() > 0.5 ? 1 : -1) * speedY;
+}
+
+function drawRect(x, y, w, h) {
+    ctx.fillStyle = "white";
+    ctx.fillRect(x, y, w, h);
+}
+
+function drawBall(x, y) {
+    ctx.beginPath();
+    ctx.arc(x, y, 8, 0, Math.PI * 2);
+    ctx.fillStyle = "white";
+    ctx.fill();
+}
+
+function updateScore() {
+    document.getElementById("score").textContent = `${playerScore} : ${aiScore}`;
+}
+
+function gameLoop() {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+    handlePlayerMovement();
+
+    // Ball movement
+    ballX += ballSpeedX;
+    ballY += ballSpeedY;
+
+    // Acceleration
+    let accel = difficulty === "impossible" ? 1.01 : 1.0005;
+    ballSpeedX *= accel;
+    ballSpeedY *= accel;
+
+    // Wall collision
+    if (ballY <= 0 || ballY >= canvas.height) {
+        ballSpeedY *= -1;
+    }
+
+    // Player paddle (RIGHT)
+    if (
+        ballX >= canvas.width - 30 &&
+        ballY > playerY &&
+        ballY < playerY + 100
+    ) {
+        ballSpeedX *= -1;
+    }
+
+    // AI paddle (LEFT)
+    if (
+        ballX <= 20 &&
+        ballY > aiY &&
+        ballY < aiY + 100
+    ) {
+        ballSpeedX *= -1;
+    }
+
+    // Score
+    if (ballX < 0) {
+        playerScore++;
+        updateScore();
+        resetBall();
+    }
+
+    if (ballX > canvas.width) {
+        aiScore++;
+        updateScore();
+        resetBall();
+    }
+
+    // AI movement
+    if (difficulty === "impossible") {
+        aiY = ballY - 50;
+    } else {
+        if (aiY + 50 < ballY) aiY += aiSpeed;
+        else aiY -= aiSpeed;
+    }
+
+    if (aiY < 0) aiY = 0;
+    if (aiY > canvas.height - 100) aiY = canvas.height - 100;
+
+    // Draw paddles
+    drawRect(canvas.width - 20, playerY, 10, 100);
+    drawRect(10, aiY, 10, 100);
+
+    // Draw ball
+    drawBall(ballX, ballY);
+
+    requestAnimationFrame(gameLoop);
+}
+</script>
+
+</body>
+</html>
